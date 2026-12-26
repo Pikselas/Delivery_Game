@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>75LK-L · Infinite Japanese City Delivery</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body class="mode-night">
+  <div id="canvas-wrap"></div>
+
+  <header class="badge">
+    <div class="badge-dot"></div>
+    <div>
+      <h1>75LK-L · Delivery Run</h1>
+      <p id="mode-label">Infinite City · Nighttime Render</p>
+    </div>
+  </header>
+
+  <div class="top-toggles">
+    <button id="btn-mode" class="pill active" title="Cycle Night Mode / Soft Preview / Day Mode">Night Mode</button>
+    <button id="btn-ink" class="pill active" title="Toggle Grease Pencil ink outlines">Ink Lines</button>
+    <button id="btn-bloom" class="pill active" title="Toggle nighttime bloom glow">Glow</button>
+  </div>
+
+  <div class="speed-card">
+    <div class="speed-val"><span id="speed-num">0</span> <small>km/h</small></div>
+    <div class="dist-val">Distance: <span id="dist-num">0</span> m</div>
+    <div id="turn-pill" class="turn-pill"></div>
+    <div id="hit-pill" class="hit-pill">BOUNDARY</div>
+  </div>
+
+  <div class="controls-hint">
+    <kbd>W</kbd>/<kbd>↑</kbd> Drive
+    <span>·</span>
+    <kbd>S</kbd>/<kbd>↓</kbd> Reverse
+    <span>·</span>
+    <kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> Steer
+    <span>·</span>
+    <kbd>Space</kbd> Brake
+    <span>·</span>
+    <kbd>R</kbd> Reset
+  </div>
+
+  <div id="loader">
+    <div class="loader-card">
+      <div class="spinner"></div>
+      <div class="loader-title">Starting 75LK-L & Infinite City…</div>
+      <div class="loader-sub" id="loader-status">Loading assets…</div>
+    </div>
+  </div>
+
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
