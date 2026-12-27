@@ -1,29 +1,32 @@
 :root {
   --bg: #070c1e;
-  --glass: rgba(10, 16, 36, 0.66);
+  --glass: rgba(10, 16, 36, 0.72);
   --border: rgba(148, 178, 255, 0.24);
   --text: #f3f6ff;
-  --muted: rgba(212, 224, 255, 0.72);
+  --muted: rgba(212, 224, 255, 0.74);
   --accent: #ffb857;
   --cyan: #7ce8ff;
+  --danger: #ff6b6b;
+  --ok: #5be89f;
 }
 
 body.mode-day {
   --bg: #9cc9f5;
-  --glass: rgba(255, 255, 255, 0.72);
+  --glass: rgba(255, 255, 255, 0.78);
   --border: rgba(28, 46, 82, 0.16);
   --text: #10203a;
-  --muted: rgba(20, 38, 68, 0.72);
+  --muted: rgba(20, 38, 68, 0.74);
   --accent: #ff8c2b;
   --cyan: #0b84b8;
+  --ok: #138a4b;
 }
 
 body.mode-soft {
   --bg: #3e434c;
-  --glass: rgba(42, 46, 54, 0.68);
+  --glass: rgba(42, 46, 54, 0.74);
   --border: rgba(255, 255, 255, 0.22);
   --text: #f1f3f7;
-  --muted: rgba(226, 231, 240, 0.78);
+  --muted: rgba(226, 231, 240, 0.80);
   --accent: #f0b27a;
   --cyan: #8fd3e8;
 }
@@ -76,8 +79,20 @@ canvas { display: block; width: 100%; height: 100%; }
   top: 18px;
   right: 18px;
   display: flex;
+  align-items: center;
   gap: 8px;
 }
+
+.score-pill {
+  padding: 8px 13px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  color: var(--muted);
+  backdrop-filter: blur(12px);
+}
+.score-pill strong { color: var(--cyan); margin-left: 3px; }
 
 .pill {
   appearance: none;
@@ -92,7 +107,6 @@ canvas { display: block; width: 100%; height: 100%; }
   backdrop-filter: blur(12px);
   transition: all 0.18s ease;
 }
-
 .pill:hover { color: var(--text); }
 .pill.active {
   background: var(--accent);
@@ -101,12 +115,217 @@ canvas { display: block; width: 100%; height: 100%; }
   box-shadow: 0 0 14px rgba(255, 184, 87, 0.35);
 }
 
+/* Route & Era Navigation Card */
+.nav-card {
+  position: fixed;
+  top: 82px;
+  left: 18px;
+  width: 286px;
+  padding: 13px 15px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+}
+
+.nav-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.nav-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+
+.era-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 184, 87, 0.18);
+  color: var(--accent);
+  border: 1px solid rgba(255, 184, 87, 0.45);
+}
+
+.nav-next {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-bottom: 9px;
+  color: var(--text);
+}
+
+.nav-steps {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.nav-steps li {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  transition: all 0.2s ease;
+}
+
+.nav-steps li.active {
+  background: rgba(124, 232, 255, 0.16);
+  color: var(--text);
+  font-weight: 600;
+  border: 1px solid rgba(124, 232, 255, 0.35);
+}
+
+.nav-steps li.done {
+  color: var(--ok);
+  opacity: 0.85;
+}
+
+/* Road-Blocked Era Selector Bar (compact at top-center so 3D signboard stays visible!) */
+.gate-panel {
+  position: fixed;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(590px, calc(100vw - 40px));
+  padding: 14px 18px;
+  background: var(--glass);
+  border: 1px solid rgba(255, 107, 107, 0.55);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  z-index: 12;
+  transition: opacity 0.22s ease, transform 0.22s ease;
+}
+
+.gate-panel.hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, -10px);
+}
+
+.gate-panel.shake {
+  animation: shake 0.32s ease;
+  border-color: var(--danger);
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(-50%); }
+  25% { transform: translateX(calc(-50% - 8px)); }
+  75% { transform: translateX(calc(-50% + 8px)); }
+}
+
+.gate-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.gate-alert {
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: rgba(255, 107, 107, 0.22);
+  border: 1px solid rgba(255, 107, 107, 0.55);
+  color: var(--danger);
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+}
+
+.gate-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.gate-btn {
+  appearance: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.gate-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #0b1022;
+  transform: translateY(-1px);
+}
+
+.gate-feedback {
+  margin-top: 8px;
+  font-size: 11.5px;
+  min-height: 15px;
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* Delivery Complete Card */
+.complete-card {
+  position: fixed;
+  top: 82px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 16px 24px;
+  text-align: center;
+  background: var(--glass);
+  border: 1px solid rgba(91, 232, 159, 0.55);
+  border-radius: 16px;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+  z-index: 12;
+  transition: opacity 0.22s ease;
+}
+.complete-card.hidden { opacity: 0; pointer-events: none; }
+.complete-tag { font-size: 10.5px; font-weight: 800; letter-spacing: 0.08em; color: var(--ok); margin-bottom: 4px; }
+.complete-card h2 { font-size: 17px; margin-bottom: 4px; }
+.complete-card p { font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+.next-btn {
+  appearance: none;
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--ok);
+  border: none;
+  color: #081c13;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.next-btn:hover { filter: brightness(1.08); }
+
 .speed-card {
   position: fixed;
   left: 18px;
   bottom: 20px;
   padding: 12px 16px;
-  min-width: 142px;
+  min-width: 148px;
   background: var(--glass);
   border: 1px solid var(--border);
   border-radius: 14px;

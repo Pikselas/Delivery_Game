@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>75LK-L · Infinite Japanese City Delivery</title>
+  <title>75LK-L · Multi-Era Japanese City Delivery</title>
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">
     {
@@ -20,16 +20,50 @@
   <header class="badge">
     <div class="badge-dot"></div>
     <div>
-      <h1>75LK-L · Delivery Run</h1>
-      <p id="mode-label">Infinite City · Nighttime Render</p>
+      <h1>75LK-L · Time-Shift Delivery</h1>
+      <p id="mode-label">Modern City · Nighttime Render</p>
     </div>
   </header>
 
   <div class="top-toggles">
+    <div class="score-pill">Deliveries: <strong id="score-num">0</strong></div>
     <button id="btn-mode" class="pill active" title="Cycle Night Mode / Soft Preview / Day Mode">Night Mode</button>
     <button id="btn-ink" class="pill active" title="Toggle Grease Pencil ink outlines">Ink Lines</button>
     <button id="btn-bloom" class="pill active" title="Toggle nighttime bloom glow">Glow</button>
   </div>
+
+  <!-- Route & Era Navigation Card -->
+  <aside class="nav-card" id="nav-card">
+    <div class="nav-header">
+      <span class="nav-tag" id="mission-tag">DISPATCH #1</span>
+      <span class="era-badge" id="era-badge">MODERN CITY</span>
+    </div>
+    <div class="nav-next" id="nav-next">Loading route…</div>
+    <ol class="nav-steps" id="nav-steps"></ol>
+  </aside>
+
+  <!-- Era Gate Selection Panel (appears at Road Blocked sign at end of route) -->
+  <section class="gate-panel hidden" id="gate-panel">
+    <div class="gate-title">
+      <span class="gate-alert">ROAD BLOCKED</span>
+      <span>Inspect the construction hoarding &amp; barrier ahead — select the matching Era to enter:</span>
+    </div>
+    <div class="gate-buttons" id="gate-buttons">
+      <button class="gate-btn" data-era="old"><kbd>1</kbd> Old Era</button>
+      <button class="gate-btn" data-era="wartime"><kbd>2</kbd> Wartime Era</button>
+      <button class="gate-btn" data-era="y2k"><kbd>3</kbd> Year-2000 Era</button>
+      <button class="gate-btn" data-era="modern"><kbd>4</kbd> Modern Era</button>
+    </div>
+    <div class="gate-feedback" id="gate-feedback"></div>
+  </section>
+
+  <!-- Delivery Complete Banner -->
+  <section class="complete-card hidden" id="complete-card">
+    <div class="complete-tag">DELIVERY COMPLETE</div>
+    <h2 id="complete-title">Parcel Dropped Off!</h2>
+    <p id="complete-sub">Ready for the next randomized era route.</p>
+    <button class="next-btn" id="btn-next-mission">Start Next Delivery <kbd>Enter</kbd></button>
+  </section>
 
   <div class="speed-card">
     <div class="speed-val"><span id="speed-num">0</span> <small>km/h</small></div>
@@ -53,8 +87,8 @@
   <div id="loader">
     <div class="loader-card">
       <div class="spinner"></div>
-      <div class="loader-title">Starting 75LK-L & Infinite City…</div>
-      <div class="loader-sub" id="loader-status">Loading assets…</div>
+      <div class="loader-title">Starting 75LK-L &amp; Multi-Era City…</div>
+      <div class="loader-sub" id="loader-status">Loading city blocks &amp; era roadblocks…</div>
     </div>
   </div>
 

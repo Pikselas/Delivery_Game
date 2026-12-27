@@ -9,9 +9,24 @@ const loaderEl = document.getElementById('loader');
 const loaderStatus = document.getElementById('loader-status');
 const speedNum = document.getElementById('speed-num');
 const distNum = document.getElementById('dist-num');
+const scoreNum = document.getElementById('score-num');
 const hitPill = document.getElementById('hit-pill');
 const turnPill = document.getElementById('turn-pill');
 const modeLabel = document.getElementById('mode-label');
+
+const missionTagEl = document.getElementById('mission-tag');
+const eraBadgeEl = document.getElementById('era-badge');
+const navNextEl = document.getElementById('nav-next');
+const navStepsEl = document.getElementById('nav-steps');
+
+const gatePanelEl = document.getElementById('gate-panel');
+const gateFeedbackEl = document.getElementById('gate-feedback');
+const gateButtonsEl = document.getElementById('gate-buttons');
+
+const completeCardEl = document.getElementById('complete-card');
+const completeTitleEl = document.getElementById('complete-title');
+const completeSubEl = document.getElementById('complete-sub');
+const btnNextMission = document.getElementById('btn-next-mission');
 
 // ------------------------------------------------------------
 // 1. Renderer, Scene & Post-Processing
@@ -78,7 +93,6 @@ const skyMat = new THREE.ShaderMaterial({
 });
 skyGroup.add(new THREE.Mesh(new THREE.SphereGeometry(120, 32, 20), skyMat));
 
-// Starfield (night only)
 const starCount = 460;
 const starPos = new Float32Array(starCount * 3);
 for (let i = 0; i < starCount; i++) {
@@ -94,7 +108,6 @@ starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
 const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: '#eef4ff', size: 0.34, transparent: true, opacity: 0.9 }));
 skyGroup.add(stars);
 
-// Crescent Moon (night)
 const moonGroup = new THREE.Group();
 moonGroup.position.set(12, 22, -62);
 moonGroup.add(new THREE.Mesh(new THREE.CircleGeometry(3.2, 32), new THREE.MeshBasicMaterial({ color: '#fff8e3' })));
@@ -103,14 +116,13 @@ moonCut.position.set(1.05, 0.45, 0.08);
 moonGroup.add(moonCut);
 skyGroup.add(moonGroup);
 
-// Sun disc (day)
 const sunDisc = new THREE.Mesh(new THREE.CircleGeometry(4.2, 32), new THREE.MeshBasicMaterial({ color: '#fff4c4' }));
 sunDisc.position.set(-18, 28, -72);
 sunDisc.visible = false;
 skyGroup.add(sunDisc);
 
 // ------------------------------------------------------------
-// 3. Global Lights (Switched by Night / Day mode)
+// 3. Global Lights (Switched by Night / Soft / Day mode)
 // ------------------------------------------------------------
 const hemiLight = new THREE.HemisphereLight('#5c82c8', '#1c182c', 0.55);
 scene.add(hemiLight);
@@ -132,7 +144,7 @@ scene.add(rimLight);
 scene.add(rimLight.target);
 
 // ------------------------------------------------------------
-// 4. Painterly Material Lookup (Matches All Blender Assets!)
+// 4. Painterly Material Lookup + Baked GLTF Preservation
 // ------------------------------------------------------------
 const COLOR_MAP = {
   Red_Stucco:'#cc4538', Teal_Wood:'#297a7a', Teal_Cornice:'#1a5759', Teal_Door:'#2e6b5c',
@@ -167,7 +179,6 @@ const COLOR_MAP = {
   City_Road:'#1d2230', City_Sidewalk:'#343442', City_White:'#dad7ce', City_Yellow:'#d6a428',
   City_Bark:'#3d2924', City_Sakura1:'#f5a3bf', City_Sakura2:'#faccde',
   City_Green1:'#387a42', City_Green2:'#4d944d', City_Pole:'#473d38', City_Iron:'#242630',
-  // RoboBot materials
   Bot_Ivory:'#e6e8eb', Bot_Charcoal:'#333842', Bot_MidGrey:'#616670', Bot_Tire:'#24262e',
   Bot_Rim:'#bdc2cc', Bot_Lens:'#0d1424', Bot_Amber:'#f58f29',
 };
@@ -187,7 +198,6 @@ const EM_MAP = {
   Glow_EyeRing:['#b3f0ff',2.6], Glow_Screen:['#ffa833',1.8],
 };
 
-// Subtle hand-painted mottled asphalt texture (matches Blender's rich slate-blue City_Road!)
 function makeAsphaltTexture() {
   const c = document.createElement('canvas');
   c.width = 256; c.height = 256;
@@ -197,8 +207,7 @@ function makeAsphaltTexture() {
   for (let i = 0; i < 620; i++) {
     const x = Math.random() * 256, y = Math.random() * 256;
     const r = 3 + Math.random() * 11;
-    const light = Math.random() > 0.45;
-    ctx.fillStyle = light ? 'rgba(98, 120, 148, 0.42)' : 'rgba(30, 39, 52, 0.44)';
+    ctx.fillStyle = Math.random() > 0.45 ? 'rgba(98, 120, 148, 0.42)' : 'rgba(30, 39, 52, 0.44)';
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
   const tex = new THREE.CanvasTexture(c);
@@ -208,7 +217,6 @@ function makeAsphaltTexture() {
 }
 const asphaltTex = makeAsphaltTexture();
 
-// Inverted-hull Grease Pencil silhouette shader (crisp bold ink outlines on smooth trees & blobs!)
 function makeInkHullMat(thickness = 0.038) {
   return new THREE.ShaderMaterial({
     side: THREE.BackSide,
@@ -234,48 +242,35 @@ function makeInkHullMat(thickness = 0.038) {
 const treeHullMat = makeInkHullMat(0.036);
 const propHullMat = makeInkHullMat(0.022);
 
-const emissiveRecords = []; // { mat, nightIntensity }
-const modeTintRecords = []; // { mat, nightColor, softColor, nightRough, softRough, nightMetal, softMetal, isRoad }
+const emissiveRecords = [];
+const modeTintRecords = [];
 const SOFT_OVERRIDE = {
-  City_Road:     ['#6e8096', 0.78],
-  City_Sidewalk: ['#a6aab5', 0.85],
-  City_Bark:     ['#8f6f60', 0.84],
-  City_Pole:     ['#8d7d76', 0.84],
-  City_Sakura1:  ['#f4d2dc', 0.84],
-  City_Sakura2:  ['#f9e2ea', 0.84],
-  City_Green1:   ['#86be82', 0.86],
-  City_Green2:   ['#9cd296', 0.86],
-  City_White:    ['#f2f0ea', 0.78],
-  City_Yellow:   ['#e6cc6e', 0.78],
-  Dark_Iron:     ['#5e6572', 0.62],
-  Dark_Metal:    ['#68707d', 0.62],
-  City_Iron:     ['#5e6572', 0.62],
-  Apt_Metal:     ['#68707d', 0.62],
-  Shop_Metal:    ['#68707d', 0.62],
-  Bot_Charcoal:  ['#585f6c', 0.60],
-  Bot_Tire:      ['#464c58', 0.80],
-  Prop_Tire:     ['#464c58', 0.80],
-  Truck_Teal:    ['#5cbcb4', 0.54],
+  City_Road: ['#6e8096', 0.78], City_Sidewalk: ['#a6aab5', 0.85], City_Bark: ['#8f6f60', 0.84],
+  City_Pole: ['#8d7d76', 0.84], City_Sakura1: ['#f4d2dc', 0.84], City_Sakura2: ['#f9e2ea', 0.84],
+  City_Green1: ['#86be82', 0.86], City_Green2: ['#9cd296', 0.86], City_White: ['#f2f0ea', 0.78],
+  City_Yellow: ['#e6cc6e', 0.78], Dark_Iron: ['#5e6572', 0.62], Dark_Metal: ['#68707d', 0.62],
+  City_Iron: ['#5e6572', 0.62], Apt_Metal: ['#68707d', 0.62], Shop_Metal: ['#68707d', 0.62],
+  Bot_Charcoal: ['#585f6c', 0.60], Bot_Tire: ['#464c58', 0.80], Prop_Tire: ['#464c58', 0.80],
+  Truck_Teal: ['#5cbcb4', 0.54], Y2K_Asphalt: ['#5d6b7d', 0.78],
 };
 const inkMat = new THREE.LineBasicMaterial({ color: '#111119', transparent: true, opacity: 0.90 });
 let showInk = true;
 const inkGroups = [];
 
-function styleMaterial(obj) {
+function styleMaterial(obj, preserveBaked = false) {
   const mat = obj.material;
-  if (!mat || !mat.name) return;
-  const base = mat.name.split('.')[0];
+  if (!mat) return;
+  const base = (mat.name || '').split('.')[0];
+
   if (EM_MAP[base]) {
     const [hex, intensity] = EM_MAP[base];
-    const m = new THREE.MeshStandardMaterial({
-      color: hex,
-      emissive: hex,
-      emissiveIntensity: intensity,
-      roughness: 0.3,
-    });
+    const m = new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: intensity, roughness: 0.3 });
     emissiveRecords.push({ mat: m, nightIntensity: intensity });
     obj.material = m;
-  } else if (COLOR_MAP[base]) {
+    return;
+  }
+
+  if (COLOR_MAP[base]) {
     const isRoad = base === 'City_Road';
     const isWater = base === 'Pond_Water';
     const isMetal = base.includes('Metal') || base.includes('Iron') || base.includes('Gold') || base.includes('Chrome') || base.includes('Rim');
@@ -297,50 +292,150 @@ function styleMaterial(obj) {
       isRoad,
     });
     obj.material = m;
+    return;
+  }
+
+  // Handle baked GLB materials (Old, Wartime, Y2K, Era Roadblocks)
+  if (preserveBaked) {
+    const emLum = mat.emissive ? (mat.emissive.r + mat.emissive.g + mat.emissive.b) : 0;
+    const lname = base.toLowerCase();
+    const isGlow = emLum > 0.12 || lname.includes('glow') || lname.includes('led_') || lname.includes('lantern');
+    if (isGlow) {
+      const col = emLum > 0.12 ? mat.emissive.clone() : mat.color.clone();
+      const intensity = Math.min(2.4, Math.max(1.4, mat.emissiveIntensity || 1.9));
+      const m = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: intensity, roughness: 0.3 });
+      emissiveRecords.push({ mat: m, nightIntensity: intensity });
+      obj.material = m;
+    } else {
+      const isRoad = lname.includes('road') || lname.includes('asphalt');
+      const nightCol = mat.color ? mat.color.clone() : new THREE.Color('#b0b0b0');
+      const m = new THREE.MeshStandardMaterial({
+        color: nightCol,
+        roughness: isRoad ? 0.42 : 0.82,
+        metalness: 0.04,
+      });
+      const soft = SOFT_OVERRIDE[base];
+      modeTintRecords.push({
+        mat: m,
+        nightColor: nightCol.clone(),
+        softColor: soft ? new THREE.Color(soft[0]) : nightCol.clone().lerp(new THREE.Color('#f4f6fa'), 0.24),
+        nightRough: m.roughness,
+        softRough: soft ? soft[1] : 0.80,
+        nightMetal: m.metalness,
+        softMetal: 0.0,
+        isRoad,
+      });
+      obj.material = m;
+    }
   }
 }
 
 // ------------------------------------------------------------
-// 5. Infinite Winding City Generator (Straight Blocks + Random Left/Right Turns!)
+// 5. Era Specifications, Templates & City Streaming
 // ------------------------------------------------------------
-const BLOCK_LEN = 35.0;
+const ERA_CONFIGS = {
+  modern: {
+    id: 'modern',
+    label: 'Modern Era',
+    title: 'Modern Era (Present)',
+    dropName: 'Modern Urban Cafe',
+    blockLen: 35.0,
+    zShift: 5.0,
+    yShift: 0.0,
+    url: './japanese_city_block_v2.glb',
+    hoardUrl: './assets/modern_construction_hoarding.glb',
+    gateUrl: './assets/modern_road_blocked.glb',
+    dropLocal: [1.5, -3.5],
+  },
+  y2k: {
+    id: 'y2k',
+    label: 'Year-2000 Era',
+    title: 'Year-2000 Era (Heisei)',
+    dropName: 'Heisei High School & Sento',
+    blockLen: 68.0,
+    zShift: 0.0,
+    yShift: 0.14,
+    url: './assets/y2k_city_block_night.glb',
+    hoardUrl: './assets/y2k_construction_hoarding.glb',
+    gateUrl: './assets/y2k_road_blocked.glb',
+    dropLocal: [-1.8, -6.0],
+  },
+  wartime: {
+    id: 'wartime',
+    label: 'Wartime Era',
+    title: 'Wartime Era (1940s)',
+    dropName: 'Wartime Relief Shelter',
+    blockLen: 28.0,
+    zShift: 1.5,
+    yShift: -0.02,
+    url: './assets/wartime_era_city_block.glb',
+    hoardUrl: './assets/wartime_construction_hoarding.glb',
+    gateUrl: './assets/wartime_road_blocked.glb',
+    dropLocal: [1.4, -3.0],
+  },
+  old: {
+    id: 'old',
+    label: 'Old Era',
+    title: 'Old Era (1920s)',
+    dropName: 'Old Era Teahouse & Shrine',
+    blockLen: 28.5,
+    zShift: 1.5,
+    yShift: -0.02,
+    url: './assets/old_era_city_block_night.glb',
+    hoardUrl: './assets/old_era_construction_hoarding.glb',
+    gateUrl: './assets/old_era_road_blocked.glb',
+    dropLocal: [-1.4, -3.5],
+  },
+};
+
+const BLOCK_LAMPS_MODERN = [
+  [-2.2, 4.25, 14.2], [2.2, 4.25, 10.2], [-2.2, 4.25, 3.4],
+  [2.2, 4.25, -0.2], [-2.2, 4.25, -4.6], [2.2, 4.25, -9.8],
+  [-2.2, 4.25, -14.2],
+];
+const TURN_LAMPS = [[2.95, 4.25, -3.35]];
 const TURN_LEN = 20.4;
-const BLOCK_SHIFT_Z = 5.0; // centers Blender Y:[-12.5, +22.5] -> glTF Z:[-17.5, +17.5]
 
 // Cardinal directions: 0=North(-Z), 1=East(+X), 2=South(+Z), 3=West(-X)
 const DIRS = [
-  { fx:  0, fz: -1, rotY:  0 },
-  { fx:  1, fz:  0, rotY: -Math.PI * 0.5 },
-  { fx:  0, fz:  1, rotY:  Math.PI },
-  { fx: -1, fz:  0, rotY:  Math.PI * 0.5 },
+  { fx: 0, fz: -1, rotY: 0 },
+  { fx: 1, fz: 0, rotY: -Math.PI * 0.5 },
+  { fx: 0, fz: 1, rotY: Math.PI },
+  { fx: -1, fz: 0, rotY: Math.PI * 0.5 },
 ];
 
 const worldRoot = new THREE.Group();
 scene.add(worldRoot);
 
-let blockTemplate = null;
-let blockInkTemplate = null;
-let blockLocalCols = [];
-
+const eraTemplates = {}; // era -> { template, inkTemplate, localCols, localLamps, cfg }
+const roadblockTemplates = {}; // era -> { gateTpl, gateInk, hoardTpl, hoardInk }
 let turnTemplate = null;
 let turnInkTemplate = null;
-let turnLocalCols = [];
+const turnLocalCols = [];
 
-const segments = [];     // active road segments [{ group, ink, cx, cz, dir, kind, turnDir, colliders, lamps }]
-let cursor = { x: 0, z: 27.5 };
-let cursorDir = 0;
-let straightsRemaining = 2;
+const segments = [];
+let seqCounter = 0;
 
-const BOT_SCALE = 0.19;     // 75% smaller than original 0.76
+// Dynamic lighting pool (6 nearest streetlamps)
+const LAMP_POOL_SIZE = 6;
+const lampPool = [];
+for (let i = 0; i < LAMP_POOL_SIZE; i++) {
+  const pl = new THREE.PointLight('#ffbd5c', 36, 16, 1.6);
+  pl.position.set(0, 4.25, 0);
+  scene.add(pl);
+  lampPool.push({ light: pl, phase: i * 1.13 });
+}
+
+// Player RoboBot 75LK-L
+const BOT_SCALE = 0.19;
 const player = new THREE.Group();
-player.position.set(0.0, 0.14, 10.0); // Grounded on top of Main_Road (Y=0.14)
+player.position.set(0.0, 0.14, 10.0);
 scene.add(player);
 
 const botVisual = new THREE.Group();
-botVisual.rotation.y = Math.PI; // Blender -Y front -> glTF +Z -> flip to face -Z down street!
+botVisual.rotation.y = Math.PI;
 player.add(botVisual);
 
-// Headlight beams projected from tiny RoboBot's adorable cyan ring eyes (night only)
 const eyeBeamL = new THREE.SpotLight('#a8ecff', 14, 12, Math.PI * 0.28, 0.65, 1.4);
 eyeBeamL.position.set(-0.08, 0.22, -0.26);
 eyeBeamL.target.position.set(-0.22, 0.02, -4.5);
@@ -351,31 +446,10 @@ eyeBeamR.position.set(0.08, 0.22, -0.26);
 eyeBeamR.target.position.set(0.22, 0.02, -4.5);
 player.add(eyeBeamR, eyeBeamR.target);
 
-// Local Blender streetlamp bulb positions
-const BLOCK_LAMPS = [
-  [-2.2, 4.25,  14.2], [ 2.2, 4.25,  10.2], [-2.2, 4.25,   3.4],
-  [ 2.2, 4.25,  -0.2], [-2.2, 4.25,  -4.6], [ 2.2, 4.25,  -9.8],
-  [-2.2, 4.25, -14.2],
-];
-const TURN_LAMPS = [[2.95, 4.25, -3.35]];
-
-// Pool of 6 real dynamic warm PointLights that always illuminate the 6 nearest streetlamps!
-const LAMP_POOL_SIZE = 6;
-const lampPool = [];
-for (let i = 0; i < LAMP_POOL_SIZE; i++) {
-  const pl = new THREE.PointLight('#ffbd5c', 36, 16, 1.6);
-  pl.position.set(0, 4.25, 0);
-  scene.add(pl);
-  lampPool.push({ light: pl, phase: i * 1.13 });
-}
-
 function localToWorldXZ(lx, lz, cx, cz, rotY) {
   const c = Math.cos(rotY);
   const s = Math.sin(rotY);
-  return {
-    x: cx + lx * c + lz * s,
-    z: cz - lx * s + lz * c,
-  };
+  return { x: cx + lx * c + lz * s, z: cz - lx * s + lz * c };
 }
 
 function transformBox(box, cx, cz, rotY) {
@@ -390,15 +464,18 @@ function transformBox(box, cx, cz, rotY) {
   };
 }
 
-function spawnBlockAt(cx, cz, dir, isScenery = false) {
+function spawnEraBlockAt(eraId, cx, cz, dir, isScenery = false) {
+  const tpl = eraTemplates[eraId];
+  const cfg = tpl.cfg;
   const d = DIRS[dir];
   const g = new THREE.Group();
-  const meshClone = blockTemplate.clone(true);
-  meshClone.position.z = BLOCK_SHIFT_Z;
+
+  const meshClone = tpl.template.clone(true);
+  meshClone.position.set(0, cfg.yShift, cfg.zShift);
   g.add(meshClone);
 
-  const inkClone = blockInkTemplate.clone(true);
-  inkClone.position.z = BLOCK_SHIFT_Z;
+  const inkClone = tpl.inkTemplate.clone(true);
+  inkClone.position.set(0, cfg.yShift, cfg.zShift);
   inkClone.visible = showInk;
   g.add(inkClone);
   inkGroups.push(inkClone);
@@ -407,13 +484,24 @@ function spawnBlockAt(cx, cz, dir, isScenery = false) {
   g.rotation.y = d.rotY;
   worldRoot.add(g);
 
-  const colliders = isScenery ? [] : blockLocalCols.map((b) => transformBox(b, cx, cz, d.rotY));
-  const lamps = BLOCK_LAMPS.map(([lx, ly, lz]) => {
+  const colliders = isScenery ? [] : tpl.localCols.map((b) => transformBox(b, cx, cz, d.rotY));
+  const lamps = tpl.localLamps.map(([lx, ly, lz]) => {
     const w = localToWorldXZ(lx, lz, cx, cz, d.rotY);
     return { x: w.x, y: ly, z: w.z };
   });
 
-  const seg = { group: g, ink: inkClone, cx, cz, dir, kind: 'block', isScenery, colliders, lamps };
+  const seg = {
+    seqIndex: seqCounter++,
+    group: g,
+    ink: inkClone,
+    era: eraId,
+    cx, cz, dir,
+    len: cfg.blockLen,
+    kind: 'block',
+    isScenery,
+    colliders,
+    lamps,
+  };
   segments.push(seg);
   return seg;
 }
@@ -439,67 +527,374 @@ function spawnTurnAt(cx, cz, entryDir, turnChoice) {
     return { x: w.x, y: ly, z: w.z };
   });
 
-  // Connect decorative city blocks along the straight-through & opposite side roads
-  // so buildings continue naturally on BOTH sides of every turn!
-  const straightSceneryCx = cx + d.fx * (TURN_LEN * 0.5 + BLOCK_LEN * 0.5);
-  const straightSceneryCz = cz + d.fz * (TURN_LEN * 0.5 + BLOCK_LEN * 0.5);
-  spawnBlockAt(straightSceneryCx, straightSceneryCz, entryDir, true);
+  // Connect Modern city blocks along straight & opposite side branches so intersections feel natural
+  const straightSceneryCx = cx + d.fx * (TURN_LEN * 0.5 + 35.0 * 0.5);
+  const straightSceneryCz = cz + d.fz * (TURN_LEN * 0.5 + 35.0 * 0.5);
+  spawnEraBlockAt('modern', straightSceneryCx, straightSceneryCz, entryDir, true);
 
   const oppDir = turnChoice === 'LEFT' ? (entryDir + 1) % 4 : (entryDir + 3) % 4;
   const od = DIRS[oppDir];
-  const oppSceneryCx = cx + od.fx * (TURN_LEN * 0.5 + BLOCK_LEN * 0.5);
-  const oppSceneryCz = cz + od.fz * (TURN_LEN * 0.5 + BLOCK_LEN * 0.5);
-  spawnBlockAt(oppSceneryCx, oppSceneryCz, oppDir, true);
+  const oppSceneryCx = cx + od.fx * (TURN_LEN * 0.5 + 35.0 * 0.5);
+  const oppSceneryCz = cz + od.fz * (TURN_LEN * 0.5 + 35.0 * 0.5);
+  spawnEraBlockAt('modern', oppSceneryCx, oppSceneryCz, oppDir, true);
 
-  // Add soft road-block colliders on the two side-scenery exits so the player stays on the main route
+  // Place Modern hoarding barriers slightly recessed inside closed dead-end branches so turns read clearly!
   const straightBlock = transformBox({ name: 'COL_Turn_StraightWall', minX: -3.4, maxX: 3.4, minZ: -TURN_LEN * 0.5 - 0.8, maxZ: -TURN_LEN * 0.5 + 0.1 }, cx, cz, d.rotY);
   const oppX = turnChoice === 'LEFT' ? TURN_LEN * 0.5 : -TURN_LEN * 0.5;
   const oppBlock = transformBox({ name: 'COL_Turn_OppWall', minX: oppX - 0.4, maxX: oppX + 0.4, minZ: -3.4, maxZ: 3.4 }, cx, cz, d.rotY);
   colliders.push(straightBlock, oppBlock);
 
-  const seg = { group: g, ink: inkClone, cx, cz, dir: entryDir, kind: 'turn', turnDir: turnChoice, isScenery: false, colliders, lamps };
+  const seg = {
+    seqIndex: seqCounter++,
+    group: g,
+    ink: inkClone,
+    era: 'modern',
+    cx, cz, dir: entryDir,
+    len: TURN_LEN,
+    kind: 'turn',
+    turnDir: turnChoice,
+    isScenery: false,
+    colliders,
+    lamps,
+  };
   segments.push(seg);
   return seg;
 }
 
-function extendCity() {
-  const distToEnd = Math.hypot(cursor.x - player.position.x, cursor.z - player.position.z);
-  while (Math.hypot(cursor.x - player.position.x, cursor.z - player.position.z) < 115) {
-    if (straightsRemaining > 0) {
-      const d = DIRS[cursorDir];
-      const cx = cursor.x + d.fx * (BLOCK_LEN * 0.5);
-      const cz = cursor.z + d.fz * (BLOCK_LEN * 0.5);
-      spawnBlockAt(cx, cz, cursorDir, false);
-      cursor.x += d.fx * BLOCK_LEN;
-      cursor.z += d.fz * BLOCK_LEN;
-      straightsRemaining--;
-    } else {
-      const d = DIRS[cursorDir];
-      const cx = cursor.x + d.fx * (TURN_LEN * 0.5);
-      const cz = cursor.z + d.fz * (TURN_LEN * 0.5);
-      const turnChoice = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
-      spawnTurnAt(cx, cz, cursorDir, turnChoice);
-      cursorDir = turnChoice === 'LEFT' ? (cursorDir + 3) % 4 : (cursorDir + 1) % 4;
-      const nd = DIRS[cursorDir];
-      cursor.x = cx + nd.fx * (TURN_LEN * 0.5);
-      cursor.z = cz + nd.fz * (TURN_LEN * 0.5);
-      straightsRemaining = 2 + Math.floor(Math.random() * 2); // 2 or 3 blocks between turns!
-    }
+// ------------------------------------------------------------
+// 6. Multi-Era Delivery Mission, Road-Block Gate & Drop-Off Zone
+// ------------------------------------------------------------
+let missionNumber = 0;
+let deliveriesDone = 0;
+let mission = null;       // { targetEra, legs, milestones, currentStep, phase, gateObj, dropZone }
+let gateGateAnim = 0;
+let dropOffBeacon = null;
+
+function createDropOffBeacon() {
+  const grp = new THREE.Group();
+  const ringMat = new THREE.MeshBasicMaterial({ color: '#5be89f', transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.15, 32), ringMat);
+  ring.rotation.x = -Math.PI * 0.5;
+  ring.position.y = 0.03;
+  grp.add(ring);
+
+  const innerRing = new THREE.Mesh(new THREE.RingGeometry(0.35, 0.52, 24), new THREE.MeshBasicMaterial({ color: '#7ce8ff', transparent: true, opacity: 0.85, side: THREE.DoubleSide }));
+  innerRing.rotation.x = -Math.PI * 0.5;
+  innerRing.position.y = 0.04;
+  grp.add(innerRing);
+
+  const diamond = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.42, 0),
+    new THREE.MeshStandardMaterial({ color: '#7ce8ff', emissive: '#4de8b4', emissiveIntensity: 2.0, roughness: 0.25 })
+  );
+  diamond.position.y = 1.15;
+  grp.add(diamond);
+
+  const pl = new THREE.PointLight('#64ffd0', 18, 10, 1.6);
+  pl.position.y = 1.4;
+  grp.add(pl);
+
+  grp.userData = { diamond, ring, innerRing };
+  grp.visible = false;
+  scene.add(grp);
+  return grp;
+}
+dropOffBeacon = createDropOffBeacon();
+
+function clearWorld() {
+  for (const s of segments) {
+    worldRoot.remove(s.group);
   }
-  // Cull very distant old segments behind player
-  while (segments.length > 26) {
-    const old = segments[0];
-    if (Math.hypot(old.cx - player.position.x, old.cz - player.position.z) < 95) break;
-    segments.shift();
-    worldRoot.remove(old.group);
-    const idx = inkGroups.indexOf(old.ink);
-    if (idx !== -1) inkGroups.splice(idx, 1);
+  segments.length = 0;
+  inkGroups.length = 0;
+  seqCounter = 0;
+  if (mission && mission.gateGroup) {
+    worldRoot.remove(mission.gateGroup);
+  }
+  if (dropOffBeacon) dropOffBeacon.visible = false;
+  gatePanelEl.classList.add('hidden');
+  completeCardEl.classList.add('hidden');
+}
+
+function buildRandomizedRoutePlan() {
+  // Build 2 or 3 randomized turns (3 on Mission 1 to match "after 3 turning points")
+  const numTurns = missionNumber === 1 ? 3 : (2 + Math.floor(Math.random() * 2));
+  const legs = [];
+  for (let i = 0; i < numTurns; i++) {
+    const blocks = i === 0 ? (1 + Math.floor(Math.random() * 2)) : 1; // e.g. 2 blocks then turn, 1 block then turn...
+    const turn = Math.random() < 0.5 ? 'LEFT' : 'RIGHT';
+    legs.push({ blocks, turn });
+  }
+  // Final approach block after the last turn leading straight up to the Era Construction Gate
+  return { legs, finalApproachBlocks: 1 };
+}
+
+function spawnEraGateAt(edgeX, edgeZ, dir, targetEra) {
+  const rb = roadblockTemplates[targetEra];
+  const d = DIRS[dir];
+  const gateGroup = new THREE.Group();
+  gateGroup.position.set(edgeX, 0.14, edgeZ);
+  gateGroup.rotation.y = d.rotY;
+  worldRoot.add(gateGroup);
+
+  // Center Road Blocked Barricade slightly inside the Modern block edge (z = +1.8m toward incoming traffic)
+  const barGroup = new THREE.Group();
+  barGroup.position.set(0, 0, 1.8);
+  const barMesh = rb.gateTpl.clone(true);
+  const barInk = rb.gateInk.clone(true);
+  barInk.visible = showInk;
+  inkGroups.push(barInk);
+  barGroup.add(barMesh, barInk);
+  gateGroup.add(barGroup);
+
+  // Left & Right Under Construction Hoarding Signboards flanking & angled slightly inward
+  const hoardPositions = [
+    { x: -1.85, z: 0.45, ry: 0.22 },
+    { x: 1.85, z: 0.45, ry: -0.22 },
+  ];
+  for (const hp of hoardPositions) {
+    const hMesh = rb.hoardTpl.clone(true);
+    const hInk = rb.hoardInk.clone(true);
+    hInk.visible = showInk;
+    inkGroups.push(hInk);
+    const hg = new THREE.Group();
+    hg.position.set(hp.x, 0, hp.z);
+    hg.rotation.y = hp.ry;
+    hg.add(hMesh, hInk);
+    gateGroup.add(hg);
+  }
+
+  // Opaque mist curtain right behind the construction gate so the hidden Era block stays a surprise until unlocked!
+  const curtain = new THREE.Mesh(
+    new THREE.PlaneGeometry(18, 11),
+    new THREE.MeshBasicMaterial({ color: '#091126', side: THREE.DoubleSide })
+  );
+  curtain.position.set(0, 5.2, -0.4);
+  gateGroup.add(curtain);
+
+  // Gate collider box blocking the road until unlocked
+  const gateCol = transformBox(
+    { name: 'COL_ERA_GATE', minX: -4.2, maxX: 4.2, minZ: 1.1, maxZ: 2.5 },
+    edgeX, edgeZ, d.rotY
+  );
+
+  // Attach gate collider to the last spawned block so resolveCollisions stops the robot!
+  const lastSeg = segments[segments.length - 1];
+  lastSeg.colliders.push(gateCol);
+
+  return {
+    group: gateGroup,
+    barGroup,
+    curtain,
+    posX: edgeX,
+    posZ: edgeZ,
+    dir,
+    collider: gateCol,
+    colliderSeg: lastSeg,
+    unlocked: false,
+  };
+}
+
+function updateNavHUD() {
+  if (!mission) return;
+  const info = ERA_CONFIGS[mission.targetEra];
+  missionTagEl.textContent = `DISPATCH #${missionNumber}`;
+
+  if (mission.phase === 'NAVIGATING') {
+    eraBadgeEl.textContent = 'ERA: INSPECT GATE';
+  } else if (mission.phase === 'AT_GATE') {
+    eraBadgeEl.textContent = 'GATE LOCKED · CHOOSE ERA';
+  } else if (mission.phase === 'ENTERED_ERA') {
+    eraBadgeEl.textContent = info.title.toUpperCase();
+  } else {
+    eraBadgeEl.textContent = 'DELIVERY COMPLETE';
+  }
+
+  const items = [];
+  for (let i = 0; i < mission.stepLabels.length; i++) {
+    const cls = i < mission.activeStepIdx ? 'done' : (i === mission.activeStepIdx ? 'active' : '');
+    const prefix = i < mission.activeStepIdx ? '✓' : (i === mission.activeStepIdx ? '▶' : '•');
+    items.push(`<li class="${cls}"><span>${prefix}</span><span>${mission.stepLabels[i]}</span></li>`);
+  }
+  navStepsEl.innerHTML = items.join('');
+
+  if (mission.phase === 'AT_GATE') {
+    navNextEl.textContent = 'Road blocked! Match the construction signboard to unlock Era.';
+  } else if (mission.phase === 'ENTERED_ERA') {
+    navNextEl.textContent = `Entered ${info.label}! Drive to the glowing Drop-Off Pad.`;
+  } else if (mission.phase === 'COMPLETE') {
+    navNextEl.textContent = `Delivered to ${info.dropName}!`;
+  } else {
+    navNextEl.textContent = mission.stepLabels[mission.activeStepIdx] || 'Follow the street ahead';
   }
 }
 
-function buildTemplates(rootScene, targetCols, zShift = 0) {
+function startNewMission() {
+  clearWorld();
+  missionNumber++;
+
+  // Reset player & heading cleanly in Modern City Block 0
+  player.position.set(0.0, 0.14, 10.0);
+  heading = 0;
+  speed = 0;
+  smoothSteer = 0;
+  player.rotation.y = 0;
+
+  // Pick a random destination Era (guarantee non-modern on #1 so user immediately experiences Era selection!)
+  const pool = missionNumber === 1 ? ['old', 'wartime', 'y2k'] : ['old', 'wartime', 'y2k', 'modern'];
+  const targetEra = pool[Math.floor(Math.random() * pool.length)];
+
+  const plan = buildRandomizedRoutePlan();
+  let curX = 0;
+  let curZ = 27.5; // Start edge behind Block 0 (Block 0 center = 10.0, spans Z [+27.5 .. -7.5])
+  let curDir = 0;
+
+  const milestones = []; // { triggerSeq, stepIdx }
+  const stepLabels = [];
+
+  for (let li = 0; li < plan.legs.length; li++) {
+    const leg = plan.legs[li];
+    const startSeq = seqCounter;
+    for (let b = 0; b < leg.blocks; b++) {
+      const d = DIRS[curDir];
+      const cx = curX + d.fx * (35.0 * 0.5);
+      const cz = curZ + d.fz * (35.0 * 0.5);
+      spawnEraBlockAt('modern', cx, cz, curDir, false);
+      curX += d.fx * 35.0;
+      curZ += d.fz * 35.0;
+    }
+    const dTurn = DIRS[curDir];
+    const tcx = curX + dTurn.fx * (TURN_LEN * 0.5);
+    const tcz = curZ + dTurn.fz * (TURN_LEN * 0.5);
+    const turnSeg = spawnTurnAt(tcx, tcz, curDir, leg.turn);
+    curDir = leg.turn === 'LEFT' ? (curDir + 3) % 4 : (curDir + 1) % 4;
+    const nd = DIRS[curDir];
+    curX = tcx + nd.fx * (TURN_LEN * 0.5);
+    curZ = tcz + nd.fz * (TURN_LEN * 0.5);
+
+    const blkText = leg.blocks === 1 ? '1 block' : `${leg.blocks} blocks`;
+    const arrow = leg.turn === 'LEFT' ? 'LEFT ↰' : 'RIGHT ↱';
+    const prefixWord = li === 0 ? 'After' : 'Pass';
+    stepLabels.push(`${prefixWord} ${blkText}, turn ${arrow}`);
+    milestones.push({ minSeq: startSeq, turnSeq: turnSeg.seqIndex, stepIdx: li });
+  }
+
+  // Spawn final Modern block leading right up to the Construction Roadblock Edge
+  const finalStartSeq = seqCounter;
+  for (let b = 0; b < plan.finalApproachBlocks; b++) {
+    const d = DIRS[curDir];
+    const cx = curX + d.fx * (35.0 * 0.5);
+    const cz = curZ + d.fz * (35.0 * 0.5);
+    spawnEraBlockAt('modern', cx, cz, curDir, false);
+    curX += d.fx * 35.0;
+    curZ += d.fz * 35.0;
+  }
+  const gateStepIdx = stepLabels.length;
+  stepLabels.push('Reach roadblock & unlock destination Era');
+  const deliverStepIdx = stepLabels.length;
+  stepLabels.push('Enter Era block & drop off delivery');
+
+  const gate = spawnEraGateAt(curX, curZ, curDir, targetEra);
+
+  mission = {
+    targetEra,
+    legs: plan.legs,
+    milestones,
+    finalStartSeq,
+    gateStepIdx,
+    deliverStepIdx,
+    stepLabels,
+    activeStepIdx: 0,
+    phase: 'NAVIGATING',
+    gate,
+    gateGroup: gate.group,
+    edgeX: curX,
+    edgeZ: curZ,
+    edgeDir: curDir,
+    dropPos: null,
+  };
+
+  modeLabel.textContent = 'Modern City · Nighttime Render';
+  updateNavHUD();
+}
+
+function unlockEraGate(selectedEra) {
+  if (!mission || mission.gate.unlocked) return;
+  if (selectedEra !== mission.targetEra) {
+    gatePanelEl.classList.remove('shake');
+    void gatePanelEl.offsetWidth;
+    gatePanelEl.classList.add('shake');
+    gateFeedbackEl.textContent = `Mismatch! Look closely at the 3D hoarding & barrier materials.`;
+    return;
+  }
+
+  // Correct Era selected!
+  mission.gate.unlocked = true;
+  gateFeedbackEl.textContent = '';
+  gatePanelEl.classList.add('hidden');
+  mission.phase = 'ENTERED_ERA';
+  mission.activeStepIdx = mission.deliverStepIdx;
+  gateGateAnim = 1.0;
+
+  // Remove gate collider & mist curtain
+  const colIdx = mission.gate.colliderSeg.colliders.indexOf(mission.gate.collider);
+  if (colIdx !== -1) mission.gate.colliderSeg.colliders.splice(colIdx, 1);
+  mission.gate.curtain.visible = false;
+
+  // Stream in 2 consecutive blocks of the unlocked Era seamlessly right beyond the gate!
+  const cfg = ERA_CONFIGS[mission.targetEra];
+  const d = DIRS[mission.edgeDir];
+  let cx = mission.edgeX;
+  let cz = mission.edgeZ;
+  for (let i = 0; i < 2; i++) {
+    const bcx = cx + d.fx * (cfg.blockLen * 0.5);
+    const bcz = cz + d.fz * (cfg.blockLen * 0.5);
+    spawnEraBlockAt(mission.targetEra, bcx, bcz, mission.edgeDir, false);
+    if (i === 0) {
+      // Place Delivery Drop-Off Pad cleanly inside the first unlocked Era block!
+      const dropW = localToWorldXZ(cfg.dropLocal[0], cfg.dropLocal[1], bcx, bcz, d.rotY);
+      mission.dropPos = new THREE.Vector3(dropW.x, 0.14, dropW.z);
+      dropOffBeacon.position.copy(mission.dropPos);
+      dropOffBeacon.visible = true;
+    }
+    cx += d.fx * cfg.blockLen;
+    cz += d.fz * cfg.blockLen;
+  }
+
+  modeLabel.textContent = `${cfg.title} · ${['Nighttime', 'Soft Preview', 'Daylight'][modeIdx]}`;
+  updateNavHUD();
+}
+
+function completeDelivery() {
+  if (!mission || mission.phase === 'COMPLETE') return;
+  mission.phase = 'COMPLETE';
+  mission.activeStepIdx = mission.stepLabels.length;
+  deliveriesDone++;
+  scoreNum.textContent = deliveriesDone;
+  dropOffBeacon.visible = false;
+
+  const info = ERA_CONFIGS[mission.targetEra];
+  completeTitleEl.textContent = `Delivered to ${info.dropName}!`;
+  completeSubEl.textContent = `Unlocked ${info.title} (${mission.legs.length} turns navigated).`;
+  completeCardEl.classList.remove('hidden');
+  updateNavHUD();
+}
+
+gateButtonsEl.addEventListener('click', (e) => {
+  const btn = e.target.closest('.gate-btn');
+  if (!btn) return;
+  unlockEraGate(btn.dataset.era);
+});
+btnNextMission.addEventListener('click', () => startNewMission());
+
+// ------------------------------------------------------------
+// 7. Build Templates & Load All Assets
+// ------------------------------------------------------------
+function buildTemplates(rootScene, targetCols, zShift = 0, preserveBaked = false, defaultLamps = null) {
   rootScene.updateMatrixWorld(true);
   const inkGrp = new THREE.Group();
+  const autoLamps = [];
+
   rootScene.traverse((obj) => {
     if (!obj.isMesh) return;
     if (obj.name.startsWith('COL_')) {
@@ -516,10 +911,19 @@ function buildTemplates(rootScene, targetCols, zShift = 0) {
     }
     obj.castShadow = true;
     obj.receiveShadow = true;
-    styleMaterial(obj);
+    styleMaterial(obj, preserveBaked);
 
     const nm = obj.name || '';
-    const isFoliage = nm.includes('Sakura') || nm.includes('Tree_') || nm.includes('Hedge') || nm.includes('Bamboo_Leaf');
+    // Collect glowing lamp positions automatically for dynamic nighttime point lights
+    if (nm.includes('LampBulb') || nm.includes('AlleyLamp_Bulb') || nm.includes('Lantern') || nm.includes('Toro_') && nm.includes('Glow')) {
+      const box = new THREE.Box3().setFromObject(obj);
+      const ctr = new THREE.Vector3();
+      box.getCenter(ctr);
+      autoLamps.push([ctr.x, Math.max(1.8, ctr.y), ctr.z + zShift]);
+    }
+
+    const isFoliage = nm.includes('Sakura') || nm.includes('Tree_') || nm.includes('Hedge') || nm.includes('Bamboo_Leaf') ||
+                      nm.includes('GoldCrown') || nm.includes('Blossom') || nm.includes('RedCrown') || nm.includes('Cone_');
     const isCurvedProp = nm.includes('Truck_') || nm.includes('Scoot_') || nm.includes('Pole_') || nm.includes('WaterTank');
     if (isFoliage) {
       const hull = new THREE.Mesh(obj.geometry, treeHullMat);
@@ -540,27 +944,59 @@ function buildTemplates(rootScene, targetCols, zShift = 0) {
       }
     }
   });
-  return inkGrp;
+  return { inkGrp, lamps: defaultLamps || autoLamps };
 }
 
 const gltfLoader = new GLTFLoader();
 
 async function loadAll() {
-  loaderStatus.textContent = 'Loading City Block v2 & Turn Intersections…';
-  const [cityGltf, turnGltf, botGltf] = await Promise.all([
-    gltfLoader.loadAsync('./japanese_city_block_v2.glb'),
+  loaderStatus.textContent = 'Loading Modern, Y2K, Wartime & Old Era cities + roadblocks…';
+
+  const eraKeys = Object.keys(ERA_CONFIGS);
+  const [turnGltf, botGltf, ...eraLoaded] = await Promise.all([
     gltfLoader.loadAsync('./city_turn_intersection.glb'),
     gltfLoader.loadAsync('./delivery_robobot_75lkl.glb'),
+    ...eraKeys.flatMap((k) => {
+      const c = ERA_CONFIGS[k];
+      return [
+        gltfLoader.loadAsync(c.url),
+        gltfLoader.loadAsync(c.gateUrl),
+        gltfLoader.loadAsync(c.hoardUrl),
+      ];
+    }),
   ]);
 
-  blockTemplate = cityGltf.scene;
-  blockInkTemplate = buildTemplates(blockTemplate, blockLocalCols, BLOCK_SHIFT_Z);
+  for (let i = 0; i < eraKeys.length; i++) {
+    const k = eraKeys[i];
+    const cfg = ERA_CONFIGS[k];
+    const blockGltf = eraLoaded[i * 3];
+    const gateGltf = eraLoaded[i * 3 + 1];
+    const hoardGltf = eraLoaded[i * 3 + 2];
+
+    const localCols = [];
+    const preserve = k !== 'modern';
+    const defLamps = k === 'modern' ? BLOCK_LAMPS_MODERN : null;
+    const { inkGrp, lamps } = buildTemplates(blockGltf.scene, localCols, cfg.zShift, preserve, defLamps);
+    eraTemplates[k] = {
+      template: blockGltf.scene,
+      inkTemplate: inkGrp,
+      localCols,
+      localLamps: lamps,
+      cfg,
+    };
+
+    const gInk = buildTemplates(gateGltf.scene, [], 0, true).inkGrp;
+    const hInk = buildTemplates(hoardGltf.scene, [], 0, true).inkGrp;
+    roadblockTemplates[k] = {
+      gateTpl: gateGltf.scene,
+      gateInk: gInk,
+      hoardTpl: hoardGltf.scene,
+      hoardInk: hInk,
+    };
+  }
 
   turnTemplate = turnGltf.scene;
-  turnInkTemplate = buildTemplates(turnTemplate, turnLocalCols, 0);
-
-  // Seed initial road segments (straight blocks + random left/right turns connected on both sides!)
-  extendCity();
+  turnInkTemplate = buildTemplates(turnTemplate, turnLocalCols, 0, false).inkGrp;
 
   const botRoot = botGltf.scene;
   botRoot.scale.setScalar(BOT_SCALE);
@@ -568,11 +1004,10 @@ async function loadAll() {
     if (!obj.isMesh) return;
     obj.castShadow = true;
     obj.receiveShadow = true;
-    styleMaterial(obj);
+    styleMaterial(obj, false);
   });
   botVisual.add(botRoot);
 
-  // Crisp ink edges locked directly as children of each Robo-Bot mesh
   const botInk = [];
   botRoot.traverse((obj) => {
     if (!obj.isMesh) return;
@@ -587,20 +1022,21 @@ async function loadAll() {
     },
   });
 
-  console.log(`Ready! Infinite city with Left/Right turns (${segments.length} initial segments, ${blockLocalCols.length} block colliders, ${turnLocalCols.length} turn colliders).`);
+  startNewMission();
+  console.log('Multi-Era Delivery Ready!');
   loaderEl.classList.add('hidden');
 }
 
 loadAll().catch((err) => {
-  loaderStatus.textContent = 'Failed to load GLB assets. Check local HTTP server.';
+  loaderStatus.textContent = 'Failed to load multi-era GLB assets. Check local HTTP server.';
   console.error(err);
 });
 
 // ------------------------------------------------------------
-// 6. Render Mode Switch: Night -> Soft Preview (Blender Material Preview) -> Day
+// 8. Render Mode Switch: Night -> Soft Preview -> Day
 // ------------------------------------------------------------
 const MODES = ['night', 'soft', 'day'];
-let modeIdx = 0; // 'night'
+let modeIdx = 0;
 let isNight = true;
 let bloomEnabled = true;
 
@@ -611,12 +1047,13 @@ const btnBloom = document.getElementById('btn-bloom');
 function applyRenderMode() {
   const mode = MODES[modeIdx];
   isNight = mode === 'night';
+  const eraTitle = (mission && mission.phase === 'ENTERED_ERA') ? ERA_CONFIGS[mission.targetEra].title : 'Modern City';
 
   if (mode === 'night') {
     document.body.className = 'mode-night';
     btnMode.textContent = 'Night Mode';
     btnMode.classList.add('active');
-    modeLabel.textContent = 'Infinite City · Nighttime Render';
+    modeLabel.textContent = `${eraTitle} · Nighttime Render`;
 
     scene.background.set('#070d22');
     scene.fog.color.set('#09112b');
@@ -651,11 +1088,10 @@ function applyRenderMode() {
       if (t.isRoad && t.mat.map) { t.mat.map = null; t.mat.needsUpdate = true; }
     }
   } else if (mode === 'soft') {
-    // Closely matches Blender's bright, airy, pastel Material Preview!
     document.body.className = 'mode-soft';
     btnMode.textContent = 'Soft Preview';
     btnMode.classList.add('active');
-    modeLabel.textContent = 'Infinite City · Soft Material Preview';
+    modeLabel.textContent = `${eraTitle} · Soft Material Preview`;
 
     scene.background.set('#737a86');
     scene.fog.color.set('#848c99');
@@ -667,7 +1103,6 @@ function applyRenderMode() {
     moonGroup.visible = false;
     sunDisc.visible = false;
 
-    // Bright airy studio-HDRI ambient fill + gentle soft cast shadows (just like Blender!)
     hemiLight.color.set('#f4f7fc');
     hemiLight.groundColor.set('#c4ccd8');
     hemiLight.intensity = 1.55;
@@ -684,9 +1119,7 @@ function applyRenderMode() {
     eyeBeamR.visible = false;
     for (const lp of lampPool) lp.light.visible = false;
     bloomPass.enabled = false;
-    // Soft unblown creamy windows like Material Preview
     for (const r of emissiveRecords) r.mat.emissiveIntensity = r.nightIntensity * 0.30;
-    // Apply exact bright pastel anime colors + mottled asphalt road texture!
     for (const t of modeTintRecords) {
       t.mat.color.copy(t.softColor);
       t.mat.roughness = t.softRough;
@@ -701,7 +1134,7 @@ function applyRenderMode() {
     document.body.className = 'mode-day';
     btnMode.textContent = 'Day Mode';
     btnMode.classList.remove('active');
-    modeLabel.textContent = 'Infinite City · Normal Daylight Render';
+    modeLabel.textContent = `${eraTitle} · Normal Daylight Render`;
 
     scene.background.set('#9ecbfa');
     scene.fog.color.set('#c9e4ff');
@@ -756,34 +1189,33 @@ btnBloom.addEventListener('click', () => {
 });
 
 // ------------------------------------------------------------
-// 7. Vehicle Physics Controls & AABB Collision Resolution
+// 9. Vehicle Physics, Collisions & Mission Progress Tracking
 // ------------------------------------------------------------
 const keys = {};
 window.addEventListener('keydown', (e) => {
   keys[e.code] = true;
-  if (e.code === 'KeyR') resetVehicle();
+  if (e.code === 'KeyR') startNewMission();
+  if (mission && mission.phase === 'AT_GATE') {
+    if (e.code === 'Digit1') unlockEraGate('old');
+    if (e.code === 'Digit2') unlockEraGate('wartime');
+    if (e.code === 'Digit3') unlockEraGate('y2k');
+    if (e.code === 'Digit4') unlockEraGate('modern');
+  } else if (mission && mission.phase === 'COMPLETE' && e.code === 'Enter') {
+    startNewMission();
+  }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-let speed = 0;         // m/s along player heading
-let heading = 0;       // radians (0 = facing -Z down the street)
+let speed = 0;
+let heading = 0;
 let distanceTraveled = 0;
 let hitTimer = 0;
 let smoothSteer = 0;
-let bobPhase = 0;      // accumulated phase (prevents sin-phase jumping when speed changes!)
+let bobPhase = 0;
 const camLookTarget = new THREE.Vector3(0, 0.35, 6.0);
 const BOT_HALF_X = 0.14;
 const BOT_HALF_Z = 0.24;
-
-function resetVehicle() {
-  player.position.set(0.0, 0.14, 10.0);
-  heading = 0;
-  speed = 0;
-  smoothSteer = 0;
-  player.rotation.y = 0;
-  distanceTraveled = 0;
-}
 
 function resolveCollisions(nextX, nextZ) {
   let x = nextX;
@@ -792,15 +1224,15 @@ function resolveCollisions(nextX, nextZ) {
 
   for (const seg of segments) {
     if (seg.colliders.length === 0) continue;
-    if (Math.hypot(seg.cx - x, seg.cz - z) > 28) continue;
+    if (Math.hypot(seg.cx - x, seg.cz - z) > seg.len * 0.75 + 8) continue;
     for (const c of seg.colliders) {
       const overlapX = (x + BOT_HALF_X > c.minX) && (x - BOT_HALF_X < c.maxX);
       const overlapZ = (z + BOT_HALF_Z > c.minZ) && (z - BOT_HALF_Z < c.maxZ);
       if (overlapX && overlapZ) {
         hit = true;
-        const pushLeft  = (x + BOT_HALF_X) - c.minX;
+        const pushLeft = (x + BOT_HALF_X) - c.minX;
         const pushRight = c.maxX - (x - BOT_HALF_X);
-        const pushBack  = (z + BOT_HALF_Z) - c.minZ;
+        const pushBack = (z + BOT_HALF_Z) - c.minZ;
         const pushFront = c.maxZ - (z - BOT_HALF_Z);
         const minPush = Math.min(pushLeft, pushRight, pushBack, pushFront);
         if (minPush === pushLeft) x = c.minX - BOT_HALF_X;
@@ -821,7 +1253,7 @@ window.addEventListener('resize', () => {
 });
 
 // ------------------------------------------------------------
-// 8. Main Game Loop
+// 10. Main Game Loop
 // ------------------------------------------------------------
 const clock = new THREE.Clock();
 
@@ -833,11 +1265,8 @@ function animate() {
   const fwd = (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0);
   const rawSteer = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0);
   const braking = !!keys['Space'];
-
-  // Framerate-independent exponential smoothing helper
   const damp = (rate) => 1 - Math.exp(-rate * dt);
 
-  // Smooth acceleration / coast / brake
   if (braking) {
     speed *= Math.exp(-7.5 * dt);
     if (Math.abs(speed) < 0.02) speed = 0;
@@ -850,12 +1279,10 @@ function animate() {
     if (Math.abs(speed) < 0.015) speed = 0;
   }
 
-  // Silky-smooth steering response
   smoothSteer = THREE.MathUtils.lerp(smoothSteer, rawSteer, damp(10.0));
   const steerFactor = Math.min(1, Math.abs(speed) / 1.4) * (speed >= -0.05 ? 1 : -1);
   heading += smoothSteer * steerFactor * dt * 2.15;
 
-  // Compute proposed position & slide smoothly along colliders
   const dx = -Math.sin(heading) * speed * dt;
   const dz = -Math.cos(heading) * speed * dt;
   const res = resolveCollisions(player.position.x + dx, player.position.z + dz);
@@ -865,25 +1292,76 @@ function animate() {
     hitTimer = 0.22;
   }
 
-  const movedDist = Math.hypot(res.x - player.position.x, res.z - player.position.z);
-  distanceTraveled += movedDist;
-
+  distanceTraveled += Math.hypot(res.x - player.position.x, res.z - player.position.z);
   player.position.x = res.x;
   player.position.z = res.z;
   player.rotation.y = heading;
 
-  // Silky-smooth phase-accumulated suspension bob (zero jumping/flickering!) & steering lean
   const speedRatio = Math.min(1, Math.abs(speed) / 6.0);
   bobPhase += dt * (2.5 + Math.abs(speed) * 1.4);
-  const targetBob = Math.sin(bobPhase) * 0.006 * speedRatio;
-  botVisual.position.y = THREE.MathUtils.lerp(botVisual.position.y, targetBob, damp(12.0));
+  botVisual.position.y = THREE.MathUtils.lerp(botVisual.position.y, Math.sin(bobPhase) * 0.006 * speedRatio, damp(12.0));
   botVisual.rotation.z = THREE.MathUtils.lerp(botVisual.rotation.z, -smoothSteer * steerFactor * 0.06, damp(9.0));
   botVisual.rotation.x = THREE.MathUtils.lerp(botVisual.rotation.x, -fwd * 0.032, damp(8.0));
 
-  // Dynamically extend winding city blocks & turns ahead of the player!
-  if (blockTemplate && turnTemplate) extendCity();
+  // Mission progress tracking (current segment -> turn milestones -> road-blocked era gate -> drop-off)
+  if (mission && segments.length > 0) {
+    let closestSeg = null;
+    let bestD = Infinity;
+    for (const seg of segments) {
+      if (seg.isScenery) continue;
+      const d = Math.hypot(seg.cx - player.position.x, seg.cz - player.position.z);
+      if (d < bestD) { bestD = d; closestSeg = seg; }
+    }
 
-  // Assign the 6 real working warm PointLights to the 6 nearest streetlamps at Night!
+    if (mission.phase === 'NAVIGATING' || mission.phase === 'AT_GATE') {
+      if (closestSeg) {
+        let newStep = 0;
+        for (const m of mission.milestones) {
+          if (closestSeg.seqIndex > m.turnSeq) newStep = m.stepIdx + 1;
+        }
+        newStep = Math.min(newStep, mission.gateStepIdx);
+        if (newStep !== mission.activeStepIdx) {
+          mission.activeStepIdx = newStep;
+          updateNavHUD();
+        }
+      }
+
+      const distToGate = Math.hypot(mission.gate.posX - player.position.x, mission.gate.posZ - player.position.z);
+      if (!mission.gate.unlocked && distToGate < 10.5) {
+        if (mission.phase !== 'AT_GATE') {
+          mission.phase = 'AT_GATE';
+          mission.activeStepIdx = mission.gateStepIdx;
+          gatePanelEl.classList.remove('hidden');
+          updateNavHUD();
+        }
+      } else if (mission.phase === 'AT_GATE' && distToGate > 13.0) {
+        mission.phase = 'NAVIGATING';
+        gatePanelEl.classList.add('hidden');
+        updateNavHUD();
+      }
+    } else if (mission.phase === 'ENTERED_ERA' && mission.dropPos) {
+      const distToDrop = Math.hypot(mission.dropPos.x - player.position.x, mission.dropPos.z - player.position.z);
+      if (distToDrop < 2.2) completeDelivery();
+    }
+
+    // Animate unlocked roadblock barrier sliding neatly to the curb
+    if (gateGateAnim > 0 && mission.gate.unlocked) {
+      mission.gate.barGroup.position.x = THREE.MathUtils.lerp(mission.gate.barGroup.position.x, 3.8, damp(4.5));
+      mission.gate.barGroup.rotation.y = THREE.MathUtils.lerp(mission.gate.barGroup.rotation.y, 0.95, damp(4.5));
+    }
+  }
+
+  // Animate Drop-off Beacon
+  if (dropOffBeacon && dropOffBeacon.visible) {
+    const { diamond, ring, innerRing } = dropOffBeacon.userData;
+    diamond.rotation.y = elapsed * 2.1;
+    diamond.position.y = 1.15 + Math.sin(elapsed * 3.0) * 0.14;
+    const pulse = 1.0 + Math.sin(elapsed * 4.2) * 0.08;
+    ring.scale.setScalar(pulse);
+    innerRing.scale.setScalar(2.0 - pulse);
+  }
+
+  // Dynamic 6 nearest streetlamp/lantern PointLights at Night
   if (isNight && lampPool.length > 0) {
     const candidates = [];
     for (const seg of segments) {
@@ -906,7 +1384,7 @@ function animate() {
     }
   }
 
-  // Show subtle turn indicator when approaching an intersection
+  // Upcoming turn badge
   let upcomingTurn = '';
   for (const seg of segments) {
     if (seg.kind === 'turn') {
@@ -924,14 +1402,12 @@ function animate() {
     turnPill.classList.remove('show');
   }
 
-  // Keep sky dome & directional shadow frustum centered on player
   skyGroup.position.set(player.position.x, 0, player.position.z);
   keyLight.position.set(player.position.x - 14, 26, player.position.z + 12);
   keyLight.target.position.copy(player.position);
   rimLight.position.set(player.position.x + 14, 18, player.position.z - 22);
   rimLight.target.position.copy(player.position);
 
-  // Smoothly damped close-up chase camera scaled for the tiny Robo-Box
   const desiredCam = new THREE.Vector3(
     player.position.x + Math.sin(heading) * 2.35,
     player.position.y + 1.12,
@@ -947,7 +1423,6 @@ function animate() {
   camLookTarget.lerp(desiredLook, damp(14.0));
   camera.lookAt(camLookTarget);
 
-  // Update HUD
   speedNum.textContent = Math.round(Math.abs(speed) * 3.6);
   distNum.textContent = Math.round(distanceTraveled);
   hitTimer = Math.max(0, hitTimer - dt);
