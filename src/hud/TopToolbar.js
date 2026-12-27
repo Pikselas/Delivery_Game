@@ -7,6 +7,7 @@ export class TopToolbar extends HudComponent {
     el.className = 'top-toggles';
     el.innerHTML = `
       <div class="score-pill">Deliveries: <strong data-ref="score">0</strong></div>
+      <button data-ref="school" class="pill" title="Extend & visit Old High School District">School Area</button>
       <button data-ref="mode" class="pill active" title="Cycle Night Mode / Soft Preview / Day Mode">Night Mode</button>
       <button data-ref="ink" class="pill active" title="Toggle Grease Pencil ink outlines">Ink Lines</button>
       <button data-ref="bloom" class="pill active" title="Toggle nighttime bloom glow">Glow</button>
@@ -14,10 +15,12 @@ export class TopToolbar extends HudComponent {
     super(bus, el);
 
     this.scoreEl = el.querySelector('[data-ref="score"]');
+    this.btnSchool = el.querySelector('[data-ref="school"]');
     this.btnMode = el.querySelector('[data-ref="mode"]');
     this.btnInk = el.querySelector('[data-ref="ink"]');
     this.btnBloom = el.querySelector('[data-ref="bloom"]');
 
+    this.btnSchool.addEventListener('click', () => this.bus.emit('world:gotoSchool'));
     this.btnMode.addEventListener('click', () => this.bus.emit('render:cycleMode'));
     this.btnInk.addEventListener('click', () => this.bus.emit('render:toggleInk'));
     this.btnBloom.addEventListener('click', () => this.bus.emit('render:toggleBloom'));

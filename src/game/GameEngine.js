@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CAMERA_CONFIG, BLOCK_LAMPS_MODERN, PLAYER_CONFIG } from '../config.js';
+import { CAMERA_CONFIG, BLOCK_LAMPS_MODERN, PLAYER_CONFIG, SCHOOL_CONFIG } from '../config.js';
 import { TemplateBuilder } from '../rendering/TemplateBuilder.js';
 import { PhysicsController } from './PhysicsController.js';
 import { WorldManager } from './WorldManager.js';
@@ -38,6 +38,7 @@ export class GameEngine {
 
     this.bus.on('input:reset', () => this.resetMission());
     this.bus.on('mission:next', () => this.resetMission());
+    this.bus.on('world:gotoSchool', () => this.visitSchoolDistrict());
     this.bus.on('input:enter', () => {
       if (this.missions.mission && this.missions.mission.phase === 'COMPLETE') {
         this.resetMission();
@@ -64,6 +65,16 @@ export class GameEngine {
       };
     }
 
+    // Build Old High School District template as an extendable special location!
+    const builtSchool = this.templateBuilder.build(assets.schoolScene, {
+      xShift: SCHOOL_CONFIG.xShift,
+      zShift: SCHOOL_CONFIG.zShift,
+      preserveBaked: SCHOOL_CONFIG.preserveBaked,
+      defaultLamps: SCHOOL_CONFIG.defaultLamps,
+      extraCols: SCHOOL_CONFIG.extraCols,
+    });
+    eraTemplates.school = { ...builtSchool, cfg: SCHOOL_CONFIG };
+
     const turnTpl = this.templateBuilder.build(assets.turnScene, { preserveBaked: false });
     this.world.setTemplates({ eraTemplates, roadblockTemplates, turnTpl });
 
@@ -81,6 +92,13 @@ export class GameEngine {
     this.player.rotation.y = 0;
     this.physics.reset();
     this.missions.startNewMission(this.botInkHandle);
+  }
+
+  visitSchoolDistrict() {
+    this.player.position.set(0.0, PLAYER_CONFIG.spawnY, -10.0);
+    this.player.rotation.y = 0;
+    this.physics.reset();
+    this.missions.startSchoolExtension(this.botInkHandle);
   }
 
   startLoop() {

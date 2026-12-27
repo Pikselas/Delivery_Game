@@ -74,6 +74,39 @@ export const ERA_CONFIGS = {
 export const ASSET_PATHS = {
   turn: './city_turn_intersection.glb',
   bot: './delivery_robobot_75lkl.glb',
+  school: './assets/old_high_school_district.glb',
+};
+
+// Old High School District aligned so Road_West center (Blender X=-25.2) sits at game X=0
+// and Road_West top (Blender Z=0.02) sits flush at game Y=0.14.
+export const SCHOOL_CONFIG = {
+  id: 'school',
+  label: 'Old High School',
+  title: 'Old High School District',
+  dropName: 'Old Wooden High School',
+  blockLen: 114.0,
+  xShift: 25.2,
+  zShift: 2.0,
+  yShift: 0.12,
+  url: ASSET_PATHS.school,
+  dropLocal: [25.0, 6.2],
+  preserveBaked: true,
+  defaultLamps: [
+    [2.4, 6.8, 18.8], [2.4, 6.8, 6.0], [2.4, 6.8, -8.0],
+    [13.2, 6.8, 19.8], [27.2, 6.8, 19.8], [41.2, 6.8, 19.8],
+  ],
+  extraCols: [
+    // Left side of Road_West
+    { name: 'COL_School_RoadLeft', minX: -12.0, maxX: -2.95, minZ: -57.0, maxZ: 57.0 },
+    // Right side of Road_West south of School Gate (open gap Z: 7.9 .. 13.1)
+    { name: 'COL_School_FenceWS', minX: 2.95, maxX: 4.1, minZ: 13.15, maxZ: 57.0 },
+    // Right side of Road_West north of School Gate
+    { name: 'COL_School_FenceWN', minX: 2.95, maxX: 4.1, minZ: -57.0, maxZ: 7.85 },
+    // Perimeter inside sports yard (South fence, East fence, Main school facade)
+    { name: 'COL_School_FenceS', minX: 2.95, maxX: 49.5, minZ: 18.6, maxZ: 20.5 },
+    { name: 'COL_School_FenceE', minX: 48.2, maxX: 50.0, minZ: -17.5, maxZ: 20.5 },
+    { name: 'COL_School_MainBuilding', minX: 8.5, maxX: 40.0, minZ: -7.5, maxZ: 1.5 },
+  ],
 };
 
 export const BLOCK_LAMPS_MODERN = [

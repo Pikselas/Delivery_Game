@@ -10,12 +10,13 @@ export class AssetLoader {
   }
 
   async loadAll(onStatus = () => {}) {
-    onStatus('Loading Modern, Y2K, Wartime & Old Era cities + roadblocks…');
+    onStatus('Loading Modern, Y2K, Wartime, Old Era & High School District…');
     const eraKeys = Object.keys(ERA_CONFIGS);
 
-    const [turnGltf, botGltf, ...eraLoaded] = await Promise.all([
+    const [turnGltf, botGltf, schoolGltf, ...eraLoaded] = await Promise.all([
       this.loader.loadAsync(ASSET_PATHS.turn),
       this.loader.loadAsync(ASSET_PATHS.bot),
+      this.loader.loadAsync(ASSET_PATHS.school),
       ...eraKeys.flatMap((key) => {
         const cfg = ERA_CONFIGS[key];
         return [
@@ -41,6 +42,7 @@ export class AssetLoader {
       eras,
       turnScene: turnGltf.scene,
       botScene: botGltf.scene,
+      schoolScene: schoolGltf.scene,
     };
   }
 }

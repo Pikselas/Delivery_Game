@@ -58,13 +58,14 @@ export class WorldManager {
     const cfg = tpl.cfg;
     const d = DIRS[dir];
     const g = new THREE.Group();
+    const sx = cfg.xShift || 0;
 
     const meshClone = tpl.template.clone(true);
-    meshClone.position.set(0, cfg.yShift, cfg.zShift);
+    meshClone.position.set(sx, cfg.yShift, cfg.zShift);
     g.add(meshClone);
 
     const inkClone = tpl.inkTemplate.clone(true);
-    inkClone.position.set(0, cfg.yShift, cfg.zShift);
+    inkClone.position.set(sx, cfg.yShift, cfg.zShift);
     this.materials.registerInkGroup(inkClone);
     g.add(inkClone);
 

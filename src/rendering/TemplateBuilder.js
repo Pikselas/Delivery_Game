@@ -12,10 +12,10 @@ export class TemplateBuilder {
     this.materials = materialLibrary;
   }
 
-  build(rootScene, { zShift = 0, preserveBaked = false, defaultLamps = null } = {}) {
+  build(rootScene, { xShift = 0, zShift = 0, preserveBaked = false, defaultLamps = null, extraCols = null } = {}) {
     rootScene.updateMatrixWorld(true);
     const inkGrp = new THREE.Group();
-    const localCols = [];
+    const localCols = extraCols ? extraCols.map((c) => ({ ...c })) : [];
     const autoLamps = [];
 
     rootScene.traverse((obj) => {
@@ -24,8 +24,8 @@ export class TemplateBuilder {
         const box = new THREE.Box3().setFromObject(obj);
         localCols.push({
           name: obj.name,
-          minX: box.min.x,
-          maxX: box.max.x,
+          minX: box.min.x + xShift,
+          maxX: box.max.x + xShift,
           minZ: box.min.z + zShift,
           maxZ: box.max.z + zShift,
         });
@@ -42,7 +42,7 @@ export class TemplateBuilder {
         const box = new THREE.Box3().setFromObject(obj);
         const ctr = new THREE.Vector3();
         box.getCenter(ctr);
-        autoLamps.push([ctr.x, Math.max(1.8, ctr.y), ctr.z + zShift]);
+        autoLamps.push([ctr.x + xShift, Math.max(1.8, ctr.y), ctr.z + zShift]);
       }
 
       const isFoliage =

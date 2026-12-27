@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { DIRS, DROPOFF_RADIUS, ERA_CONFIGS, GATE_EXIT_DIST, GATE_TRIGGER_DIST, PLAYER_CONFIG, TURN_LEN } from '../config.js';
+import { DIRS, DROPOFF_RADIUS, ERA_CONFIGS, GATE_EXIT_DIST, GATE_TRIGGER_DIST, PLAYER_CONFIG, SCHOOL_CONFIG, TURN_LEN } from '../config.js';
 import { localToWorldXZ } from './WorldManager.js';
 
 /**
@@ -146,21 +146,60 @@ export class MissionManager {
     const d = DIRS[m.edgeDir];
     let cx = m.edgeX;
     let cz = m.edgeZ;
-    for (let i = 0; i < 2; i++) {
-      const bcx = cx + d.fx * (cfg.blockLen * 0.5);
-      const bcz = cz + d.fz * (cfg.blockLen * 0.5);
-      this.world.spawnEraBlockAt(m.targetEra, bcx, bcz, m.edgeDir, false);
-      if (i === 0) {
-        const dropW = localToWorldXZ(cfg.dropLocal[0], cfg.dropLocal[1], bcx, bcz, d.rotY);
-        m.dropPos = new THREE.Vector3(dropW.x, 0.14, dropW.z);
-        this.beacon.showAt(m.dropPos);
-      }
-      cx += d.fx * cfg.blockLen;
-      cz += d.fz * cfg.blockLen;
-    }
+    const bcx = cx + d.fx * (cfg.blockLen * 0.5);
+    const bcz = cz + d.fz * (cfg.blockLen * 0.5);
+    this.world.spawnEraBlockAt(m.targetEra, bcx, bcz, m.edgeDir, false);
+    const dropW = localToWorldXZ(cfg.dropLocal[0], cfg.dropLocal[1], bcx, bcz, d.rotY);
+    m.dropPos = new THREE.Vector3(dropW.x, 0.14, dropW.z);
+    this.beacon.showAt(m.dropPos);
+
+    cx += d.fx * cfg.blockLen;
+    cz += d.fz * cfg.blockLen;
+    this.world.spawnEraBlockAt('school', cx + d.fx * (SCHOOL_CONFIG.blockLen * 0.5), cz + d.fz * (SCHOOL_CONFIG.blockLen * 0.5), m.edgeDir, false);
 
     this.bus.emit('gate:visibility', { visible: false });
     this.bus.emit('era:changed', { eraTitle: cfg.title });
+    this._emitNavState();
+  }
+
+  startSchoolExtension(preserveBotInkHandle) {
+    if (this.mission && this.mission.gate) {
+      this.world.removeGate(this.mission.gate);
+    }
+    this.world.clear(preserveBotInkHandle);
+    this.beacon.hide();
+    this.gateAnimActive = false;
+    this.missionNumber++;
+
+    this.world.spawnEraBlockAt('modern', 0, 0, 0, false);
+    const schoolCenterZ = -17.5 - SCHOOL_CONFIG.blockLen * 0.5;
+    this.world.spawnEraBlockAt('school', 0, schoolCenterZ, 0, false);
+
+    const dropPos = new THREE.Vector3(SCHOOL_CONFIG.dropLocal[0], 0.14, schoolCenterZ + SCHOOL_CONFIG.dropLocal[1]);
+    this.beacon.showAt(dropPos);
+
+    this.mission = {
+      targetEra: 'school',
+      legs: [],
+      milestones: [],
+      gateStepIdx: 0,
+      deliverStepIdx: 1,
+      stepLabels: [
+        'Leave Modern block onto School Road',
+        'Turn RIGHT into open School Gate to portico',
+      ],
+      activeStepIdx: 0,
+      phase: 'ENTERED_ERA',
+      gate: { unlocked: true, group: null },
+      edgeX: 0,
+      edgeZ: -17.5,
+      edgeDir: 0,
+      dropPos,
+    };
+
+    this.bus.emit('gate:visibility', { visible: false });
+    this.bus.emit('complete:hide');
+    this.bus.emit('era:changed', { eraTitle: SCHOOL_CONFIG.title });
     this._emitNavState();
   }
 
@@ -171,11 +210,13 @@ export class MissionManager {
     this.deliveriesDone++;
     this.beacon.hide();
 
-    const info = ERA_CONFIGS[this.mission.targetEra];
+    const info = this.mission.targetEra === 'school' ? SCHOOL_CONFIG : ERA_CONFIGS[this.mission.targetEra];
     this.bus.emit('score:changed', { score: this.deliveriesDone });
     this.bus.emit('complete:show', {
       title: `Delivered to ${info.dropName}!`,
-      sub: `Unlocked ${info.title} (${this.mission.legs.length} turns navigated).`,
+      sub: this.mission.targetEra === 'school'
+        ? 'Reached the Old High School District!'
+        : `Unlocked ${info.title} (${this.mission.legs.length} turns navigated).`,
     });
     this._emitNavState();
   }
@@ -227,7 +268,7 @@ export class MissionManager {
   _emitNavState() {
     if (!this.mission) return;
     const m = this.mission;
-    const info = ERA_CONFIGS[m.targetEra];
+    const info = m.targetEra === 'school' ? SCHOOL_CONFIG : ERA_CONFIGS[m.targetEra];
 
     let eraBadge = 'ERA: INSPECT GATE';
     let nextText = m.stepLabels[m.activeStepIdx] || 'Follow the street ahead';
@@ -236,7 +277,9 @@ export class MissionManager {
       nextText = 'Road blocked! Match the construction signboard to unlock Era.';
     } else if (m.phase === 'ENTERED_ERA') {
       eraBadge = info.title.toUpperCase();
-      nextText = `Entered ${info.label}! Drive to the glowing Drop-Off Pad.`;
+      nextText = m.targetEra === 'school'
+        ? 'Drive onto School Road & turn right into the open School Gate!'
+        : `Entered ${info.label}! Drive to the glowing Drop-Off Pad.`;
     } else if (m.phase === 'COMPLETE') {
       eraBadge = 'DELIVERY COMPLETE';
       nextText = `Delivered to ${info.dropName}!`;

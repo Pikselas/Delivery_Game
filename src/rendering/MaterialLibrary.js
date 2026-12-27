@@ -60,6 +60,17 @@ const SOFT_OVERRIDE = {
   City_Iron: ['#5e6572', 0.62], Apt_Metal: ['#68707d', 0.62], Shop_Metal: ['#68707d', 0.62],
   Bot_Charcoal: ['#585f6c', 0.60], Bot_Tire: ['#464c58', 0.80], Prop_Tire: ['#464c58', 0.80],
   Truck_Teal: ['#5cbcb4', 0.54], Y2K_Asphalt: ['#5d6b7d', 0.78],
+  Dist_AsphaltRoad: ['#6e8096', 0.78], Dist_RoadLine: ['#f2f0ea', 0.78],
+  Dist_SideCurb: ['#9aa0ad', 0.84], HS_DirtYard: ['#cfa878', 0.86],
+  HS_YardGrassEdge: ['#6f9f63', 0.86], Dist_BaseGreen: ['#6f9e65', 0.86],
+  Dist_HedgeGreen: ['#5d8f58', 0.86], Dist_GreenTree: ['#64995c', 0.86],
+  Hill_OliveNear: ['#6d9164', 0.88], Hill_SageFar: ['#809e8d', 0.90],
+  Sakura_PinkSoft: ['#eb9cb8', 0.84], Sakura_PinkLight: ['#f5c2d4', 0.84],
+  HS_CreamStucco: ['#e0d2ba', 0.82], HS_WeatheredWood: ['#9e714c', 0.82],
+  HS_DarkTimber: ['#634a38', 0.80], HS_CharcoalRoof: ['#5d6272', 0.76],
+  HS_RustBrownRoof: ['#9e634b', 0.78], HS_FenceGreen: ['#5a876c', 0.78],
+  HS_ShedMintDoor: ['#78b39e', 0.80], HS_WinGlass: ['#648cae', 0.45],
+  HS_WinWarmReflect: ['#d4a46a', 0.55], HS_ChalkWhite: ['#f2efe6', 0.80],
 };
 
 function makeAsphaltTexture() {
@@ -196,7 +207,8 @@ export class MaterialLibrary {
         this.emissiveRecords.push({ mat: m, nightIntensity: intensity });
         obj.material = m;
       } else {
-        const isRoad = lname.includes('road') || lname.includes('asphalt');
+        const isRoad = (lname.includes('road') || lname.includes('asphalt')) &&
+          !lname.includes('line') && !lname.includes('stripe') && !lname.includes('dash') && !lname.includes('mark');
         const nightCol = mat.color ? mat.color.clone() : new THREE.Color('#b0b0b0');
         const m = new THREE.MeshStandardMaterial({
           color: nightCol,
@@ -207,7 +219,7 @@ export class MaterialLibrary {
         this.modeTintRecords.push({
           mat: m,
           nightColor: nightCol.clone(),
-          softColor: soft ? new THREE.Color(soft[0]) : nightCol.clone().lerp(new THREE.Color('#f4f6fa'), 0.24),
+          softColor: soft ? new THREE.Color(soft[0]) : nightCol.clone().lerp(new THREE.Color('#f4f6fa'), 0.06),
           nightRough: m.roughness,
           softRough: soft ? soft[1] : 0.80,
           nightMetal: m.metalness,
