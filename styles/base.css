@@ -1,0 +1,81 @@
+:root {
+  --bg: #070c1e;
+  --glass: rgba(10, 16, 36, 0.72);
+  --border: rgba(148, 178, 255, 0.24);
+  --text: #f3f6ff;
+  --muted: rgba(212, 224, 255, 0.74);
+  --accent: #ffb857;
+  --cyan: #7ce8ff;
+  --danger: #ff6b6b;
+  --ok: #5be89f;
+}
+
+body.mode-day {
+  --bg: #9cc9f5;
+  --glass: rgba(255, 255, 255, 0.78);
+  --border: rgba(28, 46, 82, 0.16);
+  --text: #10203a;
+  --muted: rgba(20, 38, 68, 0.74);
+  --accent: #ff8c2b;
+  --cyan: #0b84b8;
+  --ok: #138a4b;
+}
+
+body.mode-soft {
+  --bg: #3e434c;
+  --glass: rgba(42, 46, 54, 0.74);
+  --border: rgba(255, 255, 255, 0.22);
+  --text: #f1f3f7;
+  --muted: rgba(226, 231, 240, 0.80);
+  --accent: #f0b27a;
+  --cyan: #8fd3e8;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  user-select: none;
+}
+
+#canvas-wrap { position: fixed; inset: 0; }
+canvas { display: block; width: 100%; height: 100%; }
+
+kbd {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+#loader {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 45%, #111c3d, #060916);
+  z-index: 20;
+  transition: opacity 0.45s ease, visibility 0.45s ease;
+}
+#loader.hidden { opacity: 0; visibility: hidden; }
+.loader-card { display: flex; flex-direction: column; align-items: center; gap: 12px; color: #f3f6ff; }
+.spinner {
+  width: 34px; height: 34px;
+  border: 3px solid rgba(255, 255, 255, 0.16);
+  border-top-color: #7ce8ff;
+  border-radius: 50%;
+  animation: spin 0.85s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.loader-title { font-size: 14px; font-weight: 600; }
+.loader-sub { font-size: 12px; opacity: 0.72; }
